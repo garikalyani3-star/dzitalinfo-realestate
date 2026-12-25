@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../config/app_config.dart';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -16,7 +18,7 @@ class _LoginPageState extends State<LoginPage> {
   bool _loading = false;
   String? _status;
 
-  Future<void> _sendOtp() async {
+   Future<void> _sendOtp() async {
     final phone = _phoneController.text.trim();
     if (phone.length < 10) {
       setState(() => _status = 'Enter a valid 10-digit mobile number.');
@@ -27,6 +29,36 @@ class _LoginPageState extends State<LoginPage> {
       _status = null;
     });
     try {
+      final res = await http.post(
+        Uri.parse('https://kirbilifesciences.com/urban-estates-api/admin_login.php'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'action': 'check_user', 'mobile': phone}),
+      );
+      final data = jsonDecode(res.body);
+      if (!mounted) return;
+      if (data['success'] != true) {
+        final pending = '${data['message']}'.toLowerCase().contains('pending');
+        showDialog(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            content: Text(pending
+                ? 'Admin approval vache varaku wait cheyandi.'
+                : 'You are not registered. Please register.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+              if (!pending)
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    Navigator.pushNamed(context, '/register');
+                  },
+                  child: const Text('Register'),
+                ),
+            ],
+          ),
+        );
+        return;
+      }
       await ApiService.sendOtp(phone);
       setState(() {
         _otpSent = true;
@@ -38,7 +70,6 @@ class _LoginPageState extends State<LoginPage> {
       setState(() => _loading = false);
     }
   }
-
   Future<void> _verifyOtp() async {
     final phone = _phoneController.text.trim();
     final otp = _otpController.text.trim();
