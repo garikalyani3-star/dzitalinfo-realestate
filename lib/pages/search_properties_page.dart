@@ -2,6 +2,7 @@ import "package:flutter/material.dart";
 import "../config/app_config.dart";
 import "../layout/app_shell.dart";
 import "../services/api_service.dart";
+import "../widgets/visit_buttons.dart";
 
 class SearchPropertiesPage extends StatefulWidget {
   const SearchPropertiesPage({super.key});
@@ -190,6 +191,7 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
                                               const SizedBox(height: 4),
                                               Text("Uploaded by: ${p["uploaded_by"]}", style: const TextStyle(fontSize: 12, color: Colors.black54)),
                                             ],
+                                            VisitButtons(property: p),
                                             const SizedBox(height: 8),
                                             Row(
                                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
