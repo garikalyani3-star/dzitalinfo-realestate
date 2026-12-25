@@ -70,6 +70,17 @@ class ApiService {
       throw Exception("Invalid OTP. Please try again.");
     }
     await saveMobile(cleanMobile);
+        final prefs = await SharedPreferences.getInstance();
+    await prefs.remove("user_name");
+    await prefs.setString("user_role", "user");
+    try {
+      final data = await post(AppConfig.adminLoginUrl, {"action": "otp_login", "mobile": cleanMobile, "otp": otp.trim(), "otp_verified": true});
+      if (data is Map && data["user"] is Map) {
+        final user = data["user"] as Map;
+        await prefs.setString("user_name", "${user["username"] ?? ""}");
+        await prefs.setString("user_role", "${user["role"] ?? "user"}");
+      }
+    } catch (_) {}
     _lastGeneratedOtp = null;
     _lastOtpMobile = null;
     return {"status": "success", "mobile": cleanMobile};
