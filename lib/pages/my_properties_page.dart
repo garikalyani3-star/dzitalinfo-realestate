@@ -93,6 +93,8 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
     final areaCtrl = TextEditingController();
     final priceCtrl = TextEditingController();
     final descCtrl = TextEditingController();
+    final nearbyCtrl = TextEditingController();
+    final sizeCtrl = TextEditingController();
     String category = "Plots";
     File? pickedImage;
     bool saving = false;
