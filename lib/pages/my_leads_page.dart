@@ -30,7 +30,7 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
 
   Future<void> _initAndLoad() async {
     final prefs = await SharedPreferences.getInstance();
-    _username = (prefs.getString("user_name") ?? "").trim().toLowerCase();
+    _username = (prefs.getString("user_name") ?? prefs.getString("user_mobile") ?? "").trim().toLowerCase();
     _isAdmin = (prefs.getString("user_role") ?? "").trim().toLowerCase() == "admin";
     await _fetchData();
   }
