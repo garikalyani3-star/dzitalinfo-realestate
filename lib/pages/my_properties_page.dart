@@ -205,8 +205,9 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
                             } else {
                               throw Exception(decoded is Map ? (decoded["message"] ?? body) : body);
                             }
-                          } catch (e) {
-                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Failed: $e")));
+                                                    } catch (e) {
+                            if (!ctx.mounted) return;
+                            showDialog(context: ctx, builder: (_) => AlertDialog(content: Text("Failed: $e")));
                           } finally {
                             if (ctx.mounted) setSheetState(() => saving = false);
                           }
