@@ -54,7 +54,7 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
     try {
       final res = await ApiService.get("${AppConfig.searchPropertiesUrl}?all=1");
       final all = _extractList(res)
-          .whereType()
+          .whereType>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
 
