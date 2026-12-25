@@ -186,6 +186,10 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
                                               const SizedBox(height: 4),
                                               Text("Nearby: $nearby", style: const TextStyle(fontSize: 12, color: Colors.black54)),
                                             ],
+                                                                                        if ((p["uploaded_by"] ?? "").toString().isNotEmpty) ...[
+                                              const SizedBox(height: 4),
+                                              Text("Uploaded by: ${p["uploaded_by"]}", style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                                            ],
                                             const SizedBox(height: 8),
                                             Row(
                                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
