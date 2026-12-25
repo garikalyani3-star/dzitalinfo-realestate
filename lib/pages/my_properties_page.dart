@@ -167,8 +167,10 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
                   onPressed: saving
                       ? null
                       : () async {
-                          if (titleCtrl.text.trim().isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Title required")));
+                                                    final missing = [titleCtrl, locationCtrl, areaCtrl, nearbyCtrl, sizeCtrl, priceCtrl, descCtrl]
+                              .any((c) => c.text.trim().isEmpty);
+                          if (missing || pickedImage == null) {
+                            showDialog(context: ctx, builder: (_) => const AlertDialog(content: Text("All fields and image required")));
                             return;
                           }
                           setSheetState(() => saving = true);
