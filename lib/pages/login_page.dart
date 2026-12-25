@@ -30,7 +30,7 @@ class _LoginPageState extends State<LoginPage> {
     });
     try {
       final res = await http.post(
-        Uri.parse('https://kirbilifesciences.com/urban-estates-api/admin_login.php'),
+        Uri.parse('https://kirbilifesciences.com/urban-estates-api/login.php'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'action': 'check_user', 'mobile': phone}),
       );
