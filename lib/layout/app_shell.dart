@@ -1,4 +1,5 @@
 import "package:flutter/material.dart";
+import "package:shared_preferences/shared_preferences.dart";
 
 class AppShell extends StatelessWidget {
   final String title;
@@ -86,7 +87,12 @@ class AppShell extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             _menuItem(context, icon: Icons.dashboard, label: "Dashboard", route: "/dashboard", currentRoute: currentRoute),
-            _menuItem(context, icon: Icons.admin_panel_settings, label: "Master Data (Logins)", route: "/master-data", currentRoute: currentRoute),
+                        FutureBuilder<SharedPreferences>(
+              future: SharedPreferences.getInstance(),
+              builder: (_, snap) => (snap.data?.getString("user_role") ?? "").trim().toLowerCase() == "admin"
+                  ? _menuItem(context, icon: Icons.admin_panel_settings, label: "Master Data (Logins)", route: "/master-data", currentRoute: currentRoute)
+                  : const SizedBox.shrink(),
+            ),
             _menuItem(context, icon: Icons.search, label: "Search Properties", route: "/search-properties", currentRoute: currentRoute),
             _menuItem(context, icon: Icons.home_work, label: "My Properties", route: "/my-properties", currentRoute: currentRoute),
             _menuItem(context, icon: Icons.people, label: "My Leads", route: "/my-leads", currentRoute: currentRoute),
