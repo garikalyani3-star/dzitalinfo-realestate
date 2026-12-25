@@ -125,9 +125,7 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
       final p = propMap[pid];
       if (p == null) continue;
       final uploader = _safeText(p["uploaded_by"]).toLowerCase();
-                 final myMobile = ((await SharedPreferences.getInstance()).getString("user_mobile") ?? "").trim().toLowerCase();
-      final mine = [_username, myMobile].where((x) => x.isNotEmpty).toSet();
-      if (!_isAdmin && !mine.contains(uploader) && !mine.contains(_safeText(v["mobile_number"]).toLowerCase()) && !mine.contains(_safeText(v["uploaded_by"]).toLowerCase())) continue;
+                       if (!_isAdmin && uploader != _username && _safeText(v["user_name"]).toLowerCase() != _username && _safeText(v["mobile_number"]).toLowerCase() != _username && _safeText(v["uploaded_by"]).toLowerCase() != _username) continue;
       final details = _safeText(v["details"]);
       final remarks = RegExp(r"by visit mobile", caseSensitive: false).hasMatch(details)
           ? "by visit mobile"
