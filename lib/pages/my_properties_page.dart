@@ -177,16 +177,15 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
                           try {
                             final uri = Uri.parse(AppConfig.addPropertyUrl);
                             final req = http.MultipartRequest("POST", uri)
-                              ..fields["title"] = titleCtrl.text.trim()
-                              ..fields["location"] = locationCtrl.text.trim()
-                              ..fields["area"] = areaCtrl.text.trim()
+                                                            ..fields["title"] = titleCtrl.text.trim()
+                              ..fields["type"] = category
+                              ..fields["address"] = locationCtrl.text.trim()
+                              ..fields["location"] = areaCtrl.text.trim()
+                              ..fields["nearby_location"] = nearbyCtrl.text.trim()
+                              ..fields["size"] = sizeCtrl.text.trim()
                               ..fields["price"] = priceCtrl.text.trim()
-                              ..fields["category"] = category
-                              ..fields["shortDesc"] = descCtrl.text.trim()
-                              ..fields["fullDesc"] = descCtrl.text.trim()
-                              ..fields["status"] = "approved"
-                              ..fields["uploaded_by"] = _username.isNotEmpty ? _username : _mobile
-                              ..fields["uploaded_by_mobile"] = _mobile;
+                              ..fields["description"] = descCtrl.text.trim()
+                              ..fields["uploaded_by"] = _username.isNotEmpty ? _username : _mobile;
 
                             if (pickedImage != null) {
                               req.files.add(await http.MultipartFile.fromPath("image1", pickedImage!.path));
