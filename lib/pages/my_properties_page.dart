@@ -8,6 +8,8 @@ import "../config/app_config.dart";
 import "../layout/app_shell.dart";
 import "../services/api_service.dart";
 
+typedef PropertyMap = Map<String, dynamic>;
+
 class MyPropertiesPage extends StatefulWidget {
   const MyPropertiesPage({super.key});
 
@@ -21,7 +23,7 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
   String _username = "";
   String _mobile = "";
   String _role = "user";
-  List> _properties = [];
+  final List<PropertyMap> _properties = [];
 
   @override
   void initState() {
@@ -54,8 +56,8 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
     try {
       final res = await ApiService.get("${AppConfig.searchPropertiesUrl}?all=1");
       final all = _extractList(res)
-          .whereType()
-          .map((e) => Map<String, dynamic>.from(e))
+          .where((e) => e is Map)
+          .map((e) => PropertyMap.from(e as Map))
           .toList();
 
       final isAdmin = _role == "admin";
@@ -72,7 +74,11 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
             }).toList();
 
       if (!mounted) return;
-      setState(() => _properties = mine);
+      setState(() {
+        _properties
+          ..clear()
+          ..addAll(mine);
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = e.toString());
