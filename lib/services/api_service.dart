@@ -74,7 +74,7 @@ class ApiService {
     await prefs.remove("user_name");
     await prefs.setString("user_role", "user");
     try {
-      final data = await post(AppConfig.adminLoginUrl, {"action": "otp_login", "mobile": cleanMobile, "otp": otp.trim(), "otp_verified": true});
+      final data = await post("https://kirbilifesciences.com/urban-estates-api/login.php", {"action": "otp_login", "mobile": cleanMobile, "otp": otp.trim(), "otp_verified": true});
       if (data is Map && data["user"] is Map) {
         final user = data["user"] as Map;
         await prefs.setString("user_name", "${user["username"] ?? ""}");
