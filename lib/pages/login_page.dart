@@ -113,24 +113,11 @@ class _LoginPageState extends State<LoginPage> {
       body: SingleChildScrollView(
         child: Column(
           children: [
-            Container(
+                        Image.asset(
+              'login_header.jpg',
               width: double.infinity,
               height: 320,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [_navy, Color(0xFF0B6FA4)]),
-                borderRadius: BorderRadius.vertical(bottom: Radius.elliptical(220, 50)),
-                border: Border(bottom: BorderSide(color: _teal, width: 6)),
-              ),
-              child: const Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.apartment, color: Colors.white, size: 80),
-                  SizedBox(height: 8),
-                  Text('URBAN ESTATE', style: TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800)),
-                  SizedBox(height: 6),
-                  Text('Your Dream Property\nOur Priority', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 15)),
-                ],
-              ),
+              fit: BoxFit.cover,
             ),
             Padding(
               padding: const EdgeInsets.all(24),
