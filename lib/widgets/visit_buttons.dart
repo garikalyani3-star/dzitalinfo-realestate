@@ -2,6 +2,7 @@ import "dart:convert";
 import "package:flutter/material.dart";
 import "package:http/http.dart" as http;
 import "package:shared_preferences/shared_preferences.dart";
+import "package:share_plus/share_plus.dart";
 
 const String _base = "https://kirbilifesciences.com/urban-estates-api";
 
@@ -154,6 +155,19 @@ class VisitButtons extends StatelessWidget {
         children: [
           ElevatedButton.icon(onPressed: () => _scheduleVisit(context), icon: const Icon(Icons.event), label: const Text("Schedule visit")),
           OutlinedButton.icon(onPressed: () => _mobileVisit(context), icon: const Icon(Icons.phone), label: const Text("Mobile visit")),
+                    IconButton(
+            icon: const Icon(Icons.share),
+            tooltip: "Share",
+            onPressed: () {
+              final image = _text("image1");
+              Share.share([
+                _text("title"),
+                "Price: ₹ ${_text("price")}",
+                "Location: ${_text("area")}, ${_text("location")}",
+                if (image.isNotEmpty) Uri.encodeFull(image.startsWith("http") ? image : "$_base/$image"),
+              ].join("\n"));
+            },
+          ),
         ],
       ),
     );
