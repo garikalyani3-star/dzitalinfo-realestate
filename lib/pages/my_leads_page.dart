@@ -5,6 +5,36 @@ import "../config/app_config.dart";
 import "../layout/app_shell.dart";
 import "../services/api_service.dart";
 
+const Color _navy = Color(0xFF062B55);
+const Color _teal = Color(0xFF12A8B0);
+const Color _green = Color(0xFF16A34A);
+
+String _toPhone(String raw) {
+  var digits = raw.replaceAll(RegExp(r"[^0-9]"), "").replaceFirst(RegExp(r"^0+"), "");
+  if (digits.length == 10) digits = "91$digits";
+  return digits.length >= 11 ? digits : "";
+}
+
+Future<void> _openCall(String phone) async {
+  final p = _toPhone(phone);
+  if (p.isEmpty) return;
+  await launchUrl(Uri.parse("tel:+$p"), mode: LaunchMode.externalApplication);
+}
+
+Future<void> _openWhatsApp(String phone) async {
+  final p = _toPhone(phone);
+  if (p.isEmpty) return;
+  await launchUrl(Uri.parse("https://wa.me/$p"), mode: LaunchMode.externalApplication);
+}
+
+Widget _roundButton(IconData icon, VoidCallback onTap) {
+  return InkWell(
+    onTap: onTap,
+    customBorder: const CircleBorder(),
+    child: CircleAvatar(radius: 18, backgroundColor: _green, child: Icon(icon, size: 18, color: Colors.white)),
+  );
+}
+
 class MyLeadsPage extends StatefulWidget {
   const MyLeadsPage({super.key});
 
@@ -16,7 +46,7 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
   bool _loading = true;
   String? _error;
   String _search = "";
-  String _username = "";
+  Set<String> _me = {};
   bool _isAdmin = false;
 
   List<Map<String, dynamic>> _properties = [];
@@ -30,50 +60,27 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
 
   Future<void> _initAndLoad() async {
     final prefs = await SharedPreferences.getInstance();
-    _username = (prefs.getString("user_name") ?? prefs.getString("user_mobile") ?? "").trim().toLowerCase();
+    _me = [prefs.getString("user_name"), prefs.getString("user_mobile")]
+        .map((x) => (x ?? "").trim().toLowerCase())
+        .where((x) => x.isNotEmpty)
+        .toSet();
     _isAdmin = (prefs.getString("user_role") ?? "").trim().toLowerCase() == "admin";
     await _fetchData();
   }
 
-  List<dynamic> _extractList(dynamic res) {
-    if (res is List) return res;
-    if (res is Map) {
-      if (res["data"] is List) return res["data"] as List;
-      if (res["visits"] is List) return res["visits"] as List;
-      if (res["properties"] is List) return res["properties"] as List;
-    }
-    return [];
+  List<Map<String, dynamic>> _extractList(dynamic res) {
+    dynamic list = res;
+    if (res is Map) list = res["data"] ?? res["visits"] ?? res["properties"];
+    if (list is! List) return [];
+    return list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   String _safeText(dynamic value, [String fallback = ""]) {
-    if (value == null) return fallback;
-    final s = value.toString().trim();
+    final s = (value ?? "").toString().trim();
     return s.isEmpty ? fallback : s;
   }
 
-  String _toPhone(dynamic raw) {
-    var digits = _safeText(raw).replaceAll(RegExp(r"[^0-9]"), "").replaceFirst(RegExp(r"^0+"), "");
-    if (digits.length == 10) digits = "91$digits";
-    return digits.length >= 11 ? digits : "";
-  }
-
-  Future<void> _openCall(String phone) async {
-    final p = _toPhone(phone);
-    if (p.isEmpty) return;
-    await launchUrl(Uri.parse("tel:+$p"), mode: LaunchMode.externalApplication);
-  }
-
-  Future<void> _openWhatsApp(String phone) async {
-    final p = _toPhone(phone);
-    if (p.isEmpty) return;
-    await launchUrl(Uri.parse("https://wa.me/$p"), mode: LaunchMode.externalApplication);
-  }
-
-  String? _buildImageUrl(Map<String, dynamic> p) {
-    final raw = _safeText(p["image1"]).replaceAll("\\", "/");
-    if (raw.isEmpty) return null;
-    return raw.startsWith("http") ? raw : "${AppConfig.baseUrl}/$raw";
-  }
+  bool _mine(dynamic value) => _me.contains(_safeText(value).toLowerCase());
 
   Future<void> _fetchData() async {
     setState(() {
@@ -85,19 +92,10 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
         ApiService.get("${AppConfig.searchPropertiesUrl}?all=1"),
         ApiService.get(AppConfig.visitsUrl).catchError((_) => []),
       ]);
-      final props = _extractList(results[0])
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
-      final vis = _extractList(results[1])
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
-
       if (!mounted) return;
       setState(() {
-        _properties = props;
-        _visits = vis;
+        _properties = _extractList(results[0]);
+        _visits = _extractList(results[1]);
       });
     } catch (e) {
       if (!mounted) return;
@@ -107,175 +105,224 @@ class _MyLeadsPageState extends State<MyLeadsPage> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
+  List<Map<String, dynamic>> _buildRows() {
     final propMap = <String, Map<String, dynamic>>{};
     for (final p in _properties) {
-      final id = _safeText(p["id"]);
-      if (id.isNotEmpty) propMap[id] = p;
+      propMap[_safeText(p["id"])] = p;
     }
 
-    final q = _search.trim().toLowerCase();
     final rows = <Map<String, dynamic>>[];
-
     final visitedIds = <String>{};
+
     for (final v in _visits) {
       final pid = _safeText(v["property_id"]);
-      if (pid.isNotEmpty) visitedIds.add(pid);
+      visitedIds.add(pid);
       final p = propMap[pid];
       if (p == null) continue;
-      final uploader = _safeText(p["uploaded_by"]).toLowerCase();
-                       if (!_isAdmin && uploader != _username && _safeText(v["user_name"]).toLowerCase() != _username && _safeText(v["mobile_number"]).toLowerCase() != _username && _safeText(v["uploaded_by"]).toLowerCase() != _username) continue;
+      if (!_isAdmin && !_mine(p["uploaded_by"]) && !_mine(v["user_name"]) && !_mine(v["mobile_number"]) && !_mine(v["uploaded_by"])) continue;
+
       final details = _safeText(v["details"]);
-      final remarks = RegExp(r"by visit mobile", caseSensitive: false).hasMatch(details)
+      final remarks = details.toLowerCase().contains("by visit mobile")
           ? "by visit mobile"
           : (details.isNotEmpty ? "$details - by schedule visit" : "by schedule visit");
-      final dt = [_safeText(v["visit_date"]), _safeText(v["visit_time"])]
-          .where((s) => s.isNotEmpty)
-          .join(" ");
-      final row = {
+      final dt = [_safeText(v["visit_date"]), _safeText(v["visit_time"])].where((s) => s.isNotEmpty).join(" ");
+
+      rows.add({
         "property": p,
         "user_name": _safeText(v["user_name"], "-"),
         "mobile": _safeText(v["mobile_number"], "Not available"),
         "visit_dt": dt.isEmpty ? "Not scheduled" : dt,
         "remarks": remarks,
-      };
-      if (q.isEmpty || row.values.join(" ").toLowerCase().contains(q) || _safeText(p["title"]).toLowerCase().contains(q)) {
-        rows.add(row);
-      }
+      });
     }
 
     for (final p in _properties) {
-      final pid = _safeText(p["id"]);
-      if (visitedIds.contains(pid)) continue;
+      if (visitedIds.contains(_safeText(p["id"]))) continue;
       if (!_safeText(p["remarks"]).toLowerCase().contains("by visit mobile")) continue;
-      final uploader = _safeText(p["uploaded_by"]).toLowerCase();
-      if (!_isAdmin && (_username.isEmpty || uploader != _username)) continue;
-      final row = {
+      if (!_isAdmin && !_mine(p["uploaded_by"])) continue;
+      rows.add({
         "property": p,
         "user_name": _safeText(p["uploaded_by"], "-"),
         "mobile": _safeText(p["uploaded_by_mobile"] ?? p["owner_mobile"] ?? p["mobile"], "Not available"),
         "visit_dt": "Not scheduled",
         "remarks": _safeText(p["remarks"]),
-      };
-      if (q.isEmpty || row.values.join(" ").toLowerCase().contains(q) || _safeText(p["title"]).toLowerCase().contains(q)) {
-        rows.add(row);
-      }
+      });
     }
+
+    final q = _search.trim().toLowerCase();
+    if (q.isEmpty) return rows;
+    return rows.where((r) {
+      final p = r["property"] as Map<String, dynamic>;
+      final text = "${r["user_name"]} ${r["mobile"]} ${r["visit_dt"]} ${r["remarks"]} ${p["title"]} ${p["location"]}";
+      return text.toLowerCase().contains(q);
+    }).toList();
+  }
+
+  Widget _leadCard(Map<String, dynamic> r) {
+    final p = r["property"] as Map<String, dynamic>;
+    final name = r["user_name"].toString();
+    final mobile = r["mobile"].toString();
+    final hasPhone = _toPhone(mobile).isNotEmpty;
+
+    return Card(
+      color: Colors.white,
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LeadDetailsPage(lead: r))),
+        leading: CircleAvatar(
+          backgroundColor: _navy,
+          foregroundColor: Colors.white,
+          child: Text(name.isEmpty ? "?" : name[0].toUpperCase()),
+        ),
+        title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800, color: _navy)),
+        subtitle: Text("${_safeText(p["location"], "-")}\n${r["remarks"]}", maxLines: 2, overflow: TextOverflow.ellipsis),
+        isThreeLine: true,
+        trailing: hasPhone
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _roundButton(Icons.call, () => _openCall(mobile)),
+                  const SizedBox(width: 8),
+                  _roundButton(Icons.chat, () => _openWhatsApp(mobile)),
+                ],
+              )
+            : null,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = _buildRows();
 
     return AppShell(
       title: "My Leads (${rows.length})",
-      body: RefreshIndicator(
-        onRefresh: _fetchData,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: TextField(
-                onChanged: (v) => setState(() => _search = v),
-                decoration: const InputDecoration(
-                  hintText: "Search by property, user name, mobile, or remarks...",
-                  prefixIcon: Icon(Icons.search),
-                  border: OutlineInputBorder(),
-                  isDense: true,
-                ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: TextField(
+              onChanged: (v) => setState(() => _search = v),
+              decoration: InputDecoration(
+                hintText: "Search name, mobile, property...",
+                prefixIcon: const Icon(Icons.search),
+                isDense: true,
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),
-            Expanded(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _error != null
-                      ? Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text("Error: $_error", textAlign: TextAlign.center, style: const TextStyle(color: Colors.red)),
-                              const SizedBox(height: 10),
-                              ElevatedButton(onPressed: _fetchData, child: const Text("Retry")),
-                            ],
-                          ),
-                        )
-                      : rows.isEmpty
-                          ? const Center(child: Text("No scheduled visits yet."))
-                          : ListView.builder(
-                              padding: const EdgeInsets.symmetric(horizontal: 16),
-                              itemCount: rows.length,
-                              itemBuilder: (_, i) {
-                                final r = rows[i];
-                                final p = r["property"] as Map<String, dynamic>;
-                                final mobile = r["mobile"].toString();
-                                final hasPhone = _toPhone(mobile).isNotEmpty;
-                                final imgUrl = _buildImageUrl(p);
+          ),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text("Error: $_error", textAlign: TextAlign.center, style: const TextStyle(color: Colors.red)),
+                            const SizedBox(height: 10),
+                            ElevatedButton(onPressed: _fetchData, child: const Text("Retry")),
+                          ],
+                        ),
+                      )
+                    : RefreshIndicator(
+                        onRefresh: _fetchData,
+                        child: rows.isEmpty
+                            ? ListView(children: const [SizedBox(height: 80), Center(child: Text("No scheduled visits yet."))])
+                            : ListView.builder(
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                itemCount: rows.length,
+                                itemBuilder: (_, i) => _leadCard(rows[i]),
+                              ),
+                      ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
-                                return Card(
-                                  margin: const EdgeInsets.only(bottom: 12),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(12),
-                                    child: Row(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        if (imgUrl != null)
-                                          ClipRRect(
-                                            borderRadius: BorderRadius.circular(8),
-                                            child: Image.network(
-                                              imgUrl,
-                                              width: 60,
-                                              height: 60,
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (_, __, ___) => const SizedBox(width: 60, height: 60, child: Icon(Icons.home)),
-                                            ),
-                                          )
-                                        else
-                                          const SizedBox(width: 60, height: 60, child: Icon(Icons.home_outlined, size: 32)),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              Text(_safeText(p["title"], "Property"), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                                              Text("${_safeText(p["category"], "-")} • ${_safeText(p["location"], "-")}", style: const TextStyle(fontSize: 12, color: Colors.black54)),
-                                              const SizedBox(height: 6),
-                                              Text("Lead: ${r["user_name"]}", style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                                              Row(
-                                                children: [
-                                                  Text(mobile, style: const TextStyle(fontSize: 12, color: Colors.black87)),
-                                                  if (hasPhone) ...[
-                                                    const SizedBox(width: 8),
-                                                    InkWell(
-                                                      onTap: () => _openWhatsApp(mobile),
-                                                      child: const CircleAvatar(
-                                                        radius: 14,
-                                                        backgroundColor: Color(0xFF25D366),
-                                                        child: Icon(Icons.chat, size: 15, color: Colors.white),
-                                                      ),
-                                                    ),
-                                                    const SizedBox(width: 6),
-                                                    InkWell(
-                                                      onTap: () => _openCall(mobile),
-                                                      child: const CircleAvatar(
-                                                        radius: 14,
-                                                        backgroundColor: Color(0xFF1E3A8A),
-                                                        child: Icon(Icons.call, size: 14, color: Colors.white),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ],
-                                              ),
-                                              const SizedBox(height: 4),
-                                              Text("Visit: ${r["visit_dt"]}", style: const TextStyle(fontSize: 12, color: Color(0xFF0D9488), fontWeight: FontWeight.w600)),
-                                              Text("Remarks: ${r["remarks"]}", style: const TextStyle(fontSize: 12, color: Colors.black54)),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
+class LeadDetailsPage extends StatelessWidget {
+  final Map<String, dynamic> lead;
+  const LeadDetailsPage({super.key, required this.lead});
+
+  Widget _line(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(width: 110, child: Text(label, style: const TextStyle(fontWeight: FontWeight.w800, color: _navy))),
+          Expanded(child: Text(value.isEmpty ? "-" : value)),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = lead["property"] as Map<String, dynamic>;
+    final name = lead["user_name"].toString();
+    final mobile = lead["mobile"].toString();
+
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(title: const Text("Lead Details"), backgroundColor: _navy, foregroundColor: Colors.white),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 34,
+                backgroundColor: _teal,
+                foregroundColor: Colors.white,
+                child: Text(name.isEmpty ? "?" : name[0].toUpperCase(), style: const TextStyle(fontSize: 26)),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: _navy)),
+                    Text(mobile),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 28),
+          _line("Property", "${p["title"] ?? ""}"),
+          _line("Location", "${p["location"] ?? ""}"),
+          _line("Category", "${p["category"] ?? ""}"),
+          _line("Visit date", "${lead["visit_dt"]}"),
+          _line("Remarks", "${lead["remarks"]}"),
+          const SizedBox(height: 16),
+          if (_toPhone(mobile).isNotEmpty)
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: _navy),
+                    onPressed: () => _openCall(mobile),
+                    icon: const Icon(Icons.call),
+                    label: const Text("Call"),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: _green),
+                    onPressed: () => _openWhatsApp(mobile),
+                    icon: const Icon(Icons.chat),
+                    label: const Text("WhatsApp"),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+        ],
       ),
     );
   }
