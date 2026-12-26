@@ -94,14 +94,31 @@ class VisitButtons extends StatelessWidget {
     }
   }
 
-  void _share() {
-    final image = _text("image1");
-    Share.share([
+    Future<void> _share() async {
+    final desc = _text("fullDesc").isNotEmpty ? _text("fullDesc") : _text("shortDesc");
+    final details = [
       _text("title"),
       "Price: ₹ ${_text("price")}",
+      "Category: ${_text("category")}",
+      "Size: ${_text("total_units")} ${_text("units_of_measure")}",
       "Location: ${_text("area")}, ${_text("location")}",
-      if (image.isNotEmpty) Uri.encodeFull(image.startsWith("http") ? image : "$_base/$image"),
-    ].join("\n"));
+      if (_text("nearby_location").isNotEmpty) "Nearby: ${_text("nearby_location")}",
+      if (desc.isNotEmpty) "Details: $desc",
+    ].join("\n");
+
+    final image = _text("image1").replaceAll("\\", "/");
+    if (image.isNotEmpty) {
+      try {
+        final url = image.startsWith("http") ? image : "$_base/$image";
+        final res = await http.get(Uri.parse(Uri.encodeFull(url)));
+        if (res.statusCode == 200) {
+          final type = image.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg";
+          await Share.shareXFiles([XFile.fromData(res.bodyBytes, mimeType: type)], text: details);
+          return;
+        }
+      } catch (_) {}
+    }
+    await Share.share(details);
   }
 
   @override
