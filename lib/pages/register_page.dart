@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+const Color _navy = Color(0xFF062B55);
+const Color _teal = Color(0xFF12A8B0);
+
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
 
@@ -39,7 +42,7 @@ class _RegisterPageState extends State<RegisterPage> {
       final data = jsonDecode(res.body);
       if (!mounted) return;
       if (data['success'] == true) {
-                await _popup('Registration successful. Please wait for admin approval.');
+        await _popup('Registration successful. Please wait for admin approval.');
         if (mounted) Navigator.pushReplacementNamed(context, '/login');
       } else {
         await _popup('${data['error'] ?? 'Registration failed'}');
@@ -51,24 +54,55 @@ class _RegisterPageState extends State<RegisterPage> {
     }
   }
 
+  InputDecoration _input(String label, IconData icon) => InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, color: _navy),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Register - Dzitalinfo Real Estate')),
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        title: const Text('Create Account', style: TextStyle(fontWeight: FontWeight.w700)),
+        centerTitle: true,
+        backgroundColor: _navy,
+        foregroundColor: Colors.white,
+      ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(24),
         child: Column(
           children: [
-            TextField(controller: _name, decoration: const InputDecoration(labelText: 'Full Name', border: OutlineInputBorder())),
             const SizedBox(height: 12),
-            TextField(controller: _mobile, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile Number', border: OutlineInputBorder())),
-            const SizedBox(height: 20),
+            TextField(controller: _name, decoration: _input('Full Name', Icons.person)),
+            const SizedBox(height: 14),
+            TextField(controller: _mobile, keyboardType: TextInputType.phone, decoration: _input('Mobile Number', Icons.phone)),
+            const SizedBox(height: 22),
             SizedBox(
               width: double.infinity,
+              height: 50,
               child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _teal,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
                 onPressed: _loading ? null : _register,
-                child: Text(_loading ? 'Please wait...' : 'Register'),
+                child: Text(_loading ? 'Please wait...' : 'Register', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
               ),
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const Text('Already have an account?'),
+                TextButton(
+                  onPressed: () => Navigator.pushReplacementNamed(context, '/login'),
+                  child: const Text('Login', style: TextStyle(color: _navy, fontWeight: FontWeight.w700)),
+                ),
+              ],
             ),
           ],
         ),
