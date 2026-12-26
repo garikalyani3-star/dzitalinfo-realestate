@@ -39,7 +39,7 @@ class _RegisterPageState extends State<RegisterPage> {
       final data = jsonDecode(res.body);
       if (!mounted) return;
       if (data['success'] == true) {
-        await _popup('Registration successful. Admin approval vache varaku wait cheyandi.');
+                await _popup('Registration successful. Please wait for admin approval.');
         if (mounted) Navigator.pushReplacementNamed(context, '/login');
       } else {
         await _popup('${data['error'] ?? 'Registration failed'}');
