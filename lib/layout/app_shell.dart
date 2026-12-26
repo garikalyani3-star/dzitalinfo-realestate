@@ -36,9 +36,10 @@ class AppShell extends StatelessWidget {
     );
   }
 
-  Widget _item(BuildContext context, IconData icon, String label, {String? route, Widget? page}) {
+  Widget _item(BuildContext context, IconData icon, String label, {String? route, Widget? page, double indent = 16}) {
     final selected = route != null && ModalRoute.of(context)?.settings.name == route;
     return ListTile(
+      contentPadding: EdgeInsets.only(left: indent, right: 16),
       selected: selected,
       selectedTileColor: const Color(0xFFDBEAFE),
       leading: Icon(icon, color: navy),
@@ -52,6 +53,23 @@ class AppShell extends StatelessWidget {
           Navigator.pushReplacementNamed(context, route!);
         }
       },
+    );
+  }
+
+  Widget _masterData(BuildContext context) {
+    const masterTitles = ["Manage Logins", "Property Categories", "Categories", "Property Types", "Payments/Receipts", "Sales", "Company Details", "About"];
+    return ExpansionTile(
+      initiallyExpanded: masterTitles.contains(title),
+      leading: const Icon(Icons.storage, color: navy),
+      title: const Text("Master Data"),
+      children: [
+        _item(context, Icons.groups, "Logins", route: "/master-data", indent: 32),
+        _item(context, Icons.category, "Property Categories", page: const CategoriesPage(), indent: 32),
+        _item(context, Icons.receipt_long, "Payments/Receipts", page: const PaymentsPage(), indent: 32),
+        _item(context, Icons.point_of_sale, "Sales", page: const SalesPage(), indent: 32),
+        _item(context, Icons.business, "Company Details", page: const CompanyDetailsPage(), indent: 32),
+        _item(context, Icons.info_outline, "About", page: const AboutAppPage(), indent: 32),
+      ],
     );
   }
 
@@ -99,14 +117,11 @@ class AppShell extends StatelessWidget {
                     ),
                   ),
                   _item(context, Icons.dashboard, "Dashboard", route: "/dashboard"),
-                  if (admin) _item(context, Icons.groups, "Master Data (Logins)", route: "/master-data"),
-                  if (admin) _item(context, Icons.point_of_sale, "Sales", page: const SalesPage()),
-                  if (admin) _item(context, Icons.category, "Categories", page: const CategoriesPage()),
+                  if (admin) _masterData(context),
                   _item(context, Icons.search, "Search Properties", route: "/search-properties"),
                   _item(context, Icons.home_work, "My Properties", route: "/my-properties"),
                   _item(context, Icons.people, "My Leads", route: "/my-leads"),
                   _item(context, Icons.account_balance_wallet, "My Earnings", route: "/my-earnings"),
-                  if (admin) _item(context, Icons.receipt_long, "Payments/Receipts", page: const PaymentsPage()),
                   _item(context, Icons.person, "My Profile", route: "/profile"),
                 ],
               );
@@ -135,6 +150,48 @@ class AppShell extends StatelessWidget {
               BottomNavigationBarItem(icon: Icon(Icons.people), label: "Leads"),
               BottomNavigationBarItem(icon: Icon(Icons.more_horiz), label: "More"),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class CompanyDetailsPage extends StatelessWidget {
+  const CompanyDetailsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const AppShell(
+      title: "Company Details",
+      body: Padding(
+        padding: EdgeInsets.all(12),
+        child: Card(
+          child: ListTile(
+            leading: Icon(Icons.business, color: navy),
+            title: Text("URBAN ESTATE"),
+            subtitle: Text("Website: urbanestatesvskp.com"),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class AboutAppPage extends StatelessWidget {
+  const AboutAppPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const AppShell(
+      title: "About",
+      body: Padding(
+        padding: EdgeInsets.all(12),
+        child: Card(
+          child: ListTile(
+            leading: Icon(Icons.info_outline, color: navy),
+            title: Text("URBAN ESTATE"),
+            subtitle: Text("Real Estate Management App"),
           ),
         ),
       ),
