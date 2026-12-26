@@ -3,20 +3,10 @@ import "package:shared_preferences/shared_preferences.dart";
 import "../config/app_config.dart";
 import "../layout/app_shell.dart";
 import "../services/api_service.dart";
+import "sales_page.dart";
 
-class _StatCardItem {
-  final String label;
-  final int value;
-  final Color color;
-  final String route;
-
-  const _StatCardItem({
-    required this.label,
-    required this.value,
-    required this.color,
-    required this.route,
-  });
-}
+const Color _navy = Color(0xFF062B55);
+const Color _teal = Color(0xFF12A8B0);
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -26,297 +16,196 @@ class DashboardPage extends StatefulWidget {
 }
 
 class _DashboardPageState extends State<DashboardPage> {
-  bool _onDuty = true;
   bool _loading = true;
-  String _username = "dzitalinfo";
-  String _role = "admin";
-
-  int _admins = 0;
-  int _users = 0;
-  int _executives = 0;
-  int _staff = 0;
+  bool _admin = false;
   int _properties = 0;
-  int _searchProperties = 0;
   int _leads = 0;
+  List _sales = [];
+  List _users = [];
 
   @override
   void initState() {
     super.initState();
-    _initAndLoad();
+    _load();
   }
 
-  Future<void> _initAndLoad() async {
+  List _list(dynamic res) => res is List ? res : (res is Map && res["data"] is List ? res["data"] as List : []);
+
+  Future<List> _get(String url) async {
+    try {
+      return _list(await ApiService.get(url));
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    final savedMobile = prefs.getString("user_mobile") ?? "";
-    final savedName = prefs.getString("user_name") ?? "";
-    final savedRole = prefs.getString("user_role") ?? "admin";
+    final admin = (prefs.getString("user_role") ?? "").trim().toLowerCase() == "admin";
+    final me = {prefs.getString("user_name"), prefs.getString("user_mobile")}
+        .map((x) => (x ?? "").trim().toLowerCase())
+        .where((x) => x.isNotEmpty)
+        .toSet();
+    bool mine(dynamic v) => me.contains("${v ?? ""}".trim().toLowerCase());
+
+    final results = await Future.wait([
+      _get("${AppConfig.searchPropertiesUrl}?all=1"),
+      _get(AppConfig.visitsUrl),
+      if (admin) _get("https://kirbilifesciences.com/urban-estates-api/register_customers.php"),
+      if (admin) _get(AppConfig.masterDataUrl),
+    ]);
+    final properties = results[0];
+    final myIds = properties.where((p) => mine(p["uploaded_by"])).map((p) => "${p["id"]}").toSet();
+    final leads = results[1].where((v) =>
+        admin || myIds.contains("${v["property_id"]}") || mine(v["user_name"]) || mine(v["mobile_number"]) || mine(v["uploaded_by"]));
+
     if (!mounted) return;
     setState(() {
-      _username = savedName.isNotEmpty
-          ? savedName
-          : (savedMobile.isNotEmpty ? savedMobile : "dzitalinfo");
-      _role = savedRole.trim().toLowerCase();
+      _admin = admin;
+      _properties = admin ? properties.length : myIds.length;
+      _leads = leads.length;
+      _sales = admin ? results[2] : [];
+      _users = admin ? results[3] : [];
+      _loading = false;
     });
-    await _loadCounts();
   }
 
-  List<dynamic> _extractArray(dynamic res) {
-    if (res is List) return res;
-    if (res is Map) {
-      if (res["data"] is List) return res["data"] as List;
-      if (res["users"] is List) return res["users"] as List;
-      if (res["properties"] is List) return res["properties"] as List;
-      if (res["visits"] is List) return res["visits"] as List;
-    }
-    return [];
-  }
+  void _go(String route) => Navigator.pushReplacementNamed(context, route);
 
-  String _uploaderOf(dynamic item) {
-    if (item is! Map) return "";
-    final raw = item["uploaded_by"] ?? item["created_by"] ?? item["user_name"] ?? "";
-    return raw.toString().trim().toLowerCase();
-  }
-
-  Future<void> _loadCounts() async {
-    if (mounted) {
-      setState(() => _loading = true);
-    }
-    final isAdmin = _role == "admin";
-    final usernameLower = _username.trim().toLowerCase();
-
-    try {
-      final futures = <Future<dynamic>>[
-        ApiService.get("${AppConfig.searchPropertiesUrl}?all=1").catchError((_) => []),
-        ApiService.get(AppConfig.visitsUrl).catchError((_) => []),
-        if (isAdmin) ApiService.get(AppConfig.masterDataUrl).catchError((_) => []),
-      ];
-
-      final results = await Future.wait(futures);
-      final allProperties = _extractArray(results[0]);
-      final allVisits = _extractArray(results[1]);
-      final allUsers = isAdmin && results.length > 2 ? _extractArray(results[2]) : [];
-
-      final propertyMap = <String, dynamic>{};
-      for (final p in allProperties) {
-        if (p is Map && p["id"] != null) {
-          propertyMap[p["id"].toString()] = p;
-        }
-      }
-
-      final visibleProperties = isAdmin
-          ? allProperties
-          : allProperties.where((p) => usernameLower.isNotEmpty && _uploaderOf(p) == usernameLower).toList();
-
-      final visibleLeads = isAdmin
-          ? allVisits
-          : allVisits.where((v) {
-              if (v is! Map) return false;
-              final prop = propertyMap[v["property_id"]?.toString()];
-              if (prop == null) return false;
-              return usernameLower.isNotEmpty && _uploaderOf(prop) == usernameLower;
-            }).toList();
-
-      int admins = 0;
-      int users = 0;
-      int executives = 0;
-      int staff = 0;
-
-      if (isAdmin) {
-        for (final u in allUsers) {
-          final r = (u is Map ? (u["role"] ?? "") : "").toString().trim().toLowerCase();
-          if (r == "admin") {
-            admins += 1;
-          } else if (r == "executive") {
-            executives += 1;
-          } else if (r == "staff") {
-            staff += 1;
-          } else {
-            users += 1;
-          }
-        }
-      }
-
-      if (!mounted) return;
-      setState(() {
-        _admins = admins;
-        _users = users;
-        _executives = executives;
-        _staff = staff;
-        _properties = visibleProperties.length;
-        _searchProperties = allProperties.length;
-        _leads = visibleLeads.length;
-      });
-    } finally {
-      if (mounted) {
-        setState(() => _loading = false);
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isAdmin = _role == "admin";
-    final roleLabel = _role.isNotEmpty
-        ? _role[0].toUpperCase() + _role.substring(1)
-        : "User";
-
-    final propertyCards = <_StatCardItem>[
-      _StatCardItem(
-        label: "Search Properties",
-        value: _searchProperties,
-        color: const Color(0xFF0EA5E9),
-        route: "/search-properties",
+  Widget _stat(IconData icon, String value, String label, VoidCallback onTap) {
+    return Expanded(
+      child: Card(
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Column(
+              children: [
+                Icon(icon, color: _navy, size: 30),
+                Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: _navy)),
+                Text(label, style: const TextStyle(fontSize: 12)),
+              ],
+            ),
+          ),
+        ),
       ),
-      _StatCardItem(
-        label: "My Properties",
-        value: _properties,
-        color: const Color(0xFF0D9488),
-        route: "/my-properties",
-      ),
-      _StatCardItem(
-        label: "My Leads",
-        value: _leads,
-        color: const Color(0xFF1E3A8A),
-        route: "/my-leads",
-      ),
+    );
+  }
+
+  Widget _chart() {
+    const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    final now = DateTime.now();
+    final months = [for (var i = 3; i >= 0; i--) DateTime(now.year, now.month - i)];
+    final counts = [
+      for (final m in months)
+        _sales.where((s) {
+          final d = DateTime.tryParse("${s["date"]}");
+          return d != null && d.year == m.year && d.month == m.month;
+        }).length
     ];
+    final max = counts.fold(1, (a, b) => b > a ? b : a);
 
-    final cards = isAdmin
-        ? <_StatCardItem>[
-            _StatCardItem(label: "Admins", value: _admins, color: const Color(0xFFDC2626), route: "/master-data"),
-            _StatCardItem(label: "Users", value: _users, color: const Color(0xFF2563EB), route: "/master-data"),
-            _StatCardItem(label: "Executives", value: _executives, color: const Color(0xFF7C3AED), route: "/master-data"),
-            _StatCardItem(label: "Staff", value: _staff, color: const Color(0xFFD97706), route: "/master-data"),
-            ...propertyCards,
-          ]
-        : propertyCards;
-
-    return AppShell(
-      title: isAdmin ? "Admin Dashboard" : "$roleLabel Dashboard",
-      body: RefreshIndicator(
-        onRefresh: _loadCounts,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            // Status Card (Username + Role + Online/Offline Switch)
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: const [
-                  BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 2)),
-                ],
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            for (var i = 0; i < 4; i++)
+              Column(
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _username,
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        _onDuty ? "● $roleLabel • Online / On Field" : "○ $roleLabel • Offline",
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: _onDuty ? const Color(0xFF0D9488) : Colors.grey,
-                        ),
-                      ),
-                    ],
+                  Text("${counts[i]}"),
+                  Container(
+                    width: 30,
+                    height: 4 + 100 * counts[i] / max,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [_teal, _navy]),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
                   ),
-                  Switch(
-                    value: _onDuty,
-                    activeColor: const Color(0xFF0D9488),
-                    onChanged: (val) => setState(() => _onDuty = val),
-                  ),
+                  Text(names[months[i].month - 1]),
                 ],
               ),
-            ),
-            const SizedBox(height: 16),
-
-            // Stats Grid
-            if (_loading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 40),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: cards.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: 1.5,
-                ),
-                itemBuilder: (context, index) {
-                  final stat = cards[index];
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: () => Navigator.pushReplacementNamed(context, stat.route),
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        boxShadow: const [
-                          BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 2)),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            stat.value.toString(),
-                            style: TextStyle(
-                              fontSize: 26,
-                              fontWeight: FontWeight.w800,
-                              color: stat.color,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            stat.label,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Colors.black54,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            const SizedBox(height: 20),
-
-            // Action Button
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF1E3A8A),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              onPressed: () => Navigator.pushReplacementNamed(context, "/my-properties"),
-              icon: const Icon(Icons.location_on),
-              label: const Text(
-                "Start Field Property Verification",
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-              ),
-            ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _action(IconData icon, String label, String route) {
+    return Expanded(
+      child: Card(
+        child: InkWell(
+          onTap: () => _go(route),
+          child: SizedBox(
+            height: 86,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, color: _navy, size: 28),
+                const SizedBox(height: 4),
+                Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _heading(String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
+        child: Text(text, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _navy)),
+      );
+
+  int _count(String role) => _users.where((u) => "${u["role"]}".toLowerCase() == role).length;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShell(
+      title: "URBAN ESTATE",
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.all(12),
+                children: [
+                  Row(
+                    children: [
+                      _stat(Icons.home, "$_properties", "Properties", () => _go(_admin ? "/search-properties" : "/my-properties")),
+                      _stat(Icons.people, "$_leads", "Leads", () => _go("/my-leads")),
+                      if (_admin)
+                        _stat(Icons.handshake, "${_sales.length}", "Sales",
+                            () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const SalesPage()))),
+                    ],
+                  ),
+                  if (_admin) ...[
+                    _heading("Sales Overview"),
+                    _chart(),
+                  ],
+                  _heading("Quick Actions"),
+                  Row(
+                    children: [
+                      _action(Icons.add_home, "Add\nProperty", "/my-properties"),
+                      _action(Icons.event, "Schedule\nVisit", "/search-properties"),
+                      _action(Icons.people, "My\nLeads", "/my-leads"),
+                      _action(Icons.bar_chart, "Earnings", "/my-earnings"),
+                    ],
+                  ),
+                  if (_admin) ...[
+                    _heading("Logins"),
+                    Row(
+                      children: [
+                        for (final r in ["admin", "user", "executive", "staff"])
+                          _stat(Icons.person, "${_count(r)}", "${r[0].toUpperCase()}${r.substring(1)}", () => _go("/master-data")),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
     );
   }
 }
