@@ -1,6 +1,7 @@
 import "package:flutter/material.dart";
 import "package:shared_preferences/shared_preferences.dart";
 import "../pages/payments_page.dart";
+import "../pages/sales_page.dart";
 
 class AppShell extends StatelessWidget {
   final String title;
@@ -92,6 +93,17 @@ class AppShell extends StatelessWidget {
               future: SharedPreferences.getInstance(),
               builder: (_, snap) => (snap.data?.getString("user_role") ?? "").trim().toLowerCase() == "admin"
                   ? _menuItem(context, icon: Icons.admin_panel_settings, label: "Master Data (Logins)", route: "/master-data", currentRoute: currentRoute)
+                  : const SizedBox.shrink(),
+            ),
+                        FutureBuilder<SharedPreferences>(
+              future: SharedPreferences.getInstance(),
+              builder: (ctx, snap) => snap.data?.getString("user_role") == "admin"
+                  ? ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 26),
+                      leading: const Icon(Icons.point_of_sale, color: Colors.black54),
+                      title: const Text("Sales"),
+                      onTap: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const SalesPage())),
+                    )
                   : const SizedBox.shrink(),
             ),
             _menuItem(context, icon: Icons.search, label: "Search Properties", route: "/search-properties", currentRoute: currentRoute),
