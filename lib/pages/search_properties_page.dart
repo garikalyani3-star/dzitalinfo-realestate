@@ -227,15 +227,7 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
                                                     color: Color(0xFF1E3A8A),
                                                   ),
                                                 ),
-                                                Chip(
-                                                  label: Text(
-                                                    status.toUpperCase(),
-                                                    style: TextStyle(color: statusColor, fontSize: 10, fontWeight: FontWeight.bold),
-                                                  ),
-                                                  backgroundColor: statusColor.withValues(alpha: 0.12),
-                                                  side: BorderSide.none,
-                                                  visualDensity: VisualDensity.compact,
-                                                ),
+                                                     
                                               ],
                                             ),
                                           ],
