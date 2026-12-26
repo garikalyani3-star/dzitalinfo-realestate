@@ -1,5 +1,6 @@
 import "package:flutter/material.dart";
 import "package:shared_preferences/shared_preferences.dart";
+import "../pages/payments_page.dart";
 
 class AppShell extends StatelessWidget {
   final String title;
@@ -97,6 +98,17 @@ class AppShell extends StatelessWidget {
             _menuItem(context, icon: Icons.home_work, label: "My Properties", route: "/my-properties", currentRoute: currentRoute),
             _menuItem(context, icon: Icons.people, label: "My Leads", route: "/my-leads", currentRoute: currentRoute),
             _menuItem(context, icon: Icons.account_balance_wallet, label: "My Earnings", route: "/my-earnings", currentRoute: currentRoute),
+                        FutureBuilder<SharedPreferences>(
+              future: SharedPreferences.getInstance(),
+              builder: (ctx, snap) => snap.data?.getString("user_role") == "admin"
+                  ? ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 26),
+                      leading: const Icon(Icons.receipt_long, color: Colors.black54),
+                      title: const Text("Payments/Receipts"),
+                      onTap: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const PaymentsPage())),
+                    )
+                  : const SizedBox.shrink(),
+            ),
             _menuItem(context, icon: Icons.person, label: "My Profile", route: "/profile", currentRoute: currentRoute),
             const Divider(),
             ListTile(
