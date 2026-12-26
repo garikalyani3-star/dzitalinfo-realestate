@@ -4,153 +4,138 @@ import "../pages/payments_page.dart";
 import "../pages/sales_page.dart";
 import "../pages/categories_page.dart";
 
+const Color navy = Color(0xFF062B55);
+const Color teal = Color(0xFF12A8B0);
+const Color pageBg = Color(0xFFF3F7FC);
+
 class AppShell extends StatelessWidget {
   final String title;
   final Widget body;
 
   const AppShell({super.key, required this.title, required this.body});
 
-  Widget _menuItem(
-    BuildContext context, {
-    required IconData icon,
-    required String label,
-    required String route,
-    required String? currentRoute,
-  }) {
-    final selected = currentRoute == route;
-    const activeBg = Color(0xFFDBEAFE);
-    const activeFg = Color(0xFF1E3A8A);
+  static const _tabs = ["/dashboard", "/search-properties", "/my-properties", "/my-leads"];
 
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-      decoration: BoxDecoration(
-        color: selected ? activeBg : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
+  ThemeData _theme() {
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
+    return ThemeData(
+      colorScheme: ColorScheme.fromSeed(seedColor: navy, primary: navy, secondary: teal, surface: Colors.white),
+      scaffoldBackgroundColor: pageBg,
+      cardTheme: CardThemeData(color: Colors.white, elevation: 2, shadowColor: Colors.black26, shape: shape),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(backgroundColor: navy, foregroundColor: Colors.white, shape: shape),
       ),
-      child: ListTile(
-        selected: selected,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        leading: Icon(icon, color: selected ? activeFg : Colors.black54),
-        title: Text(
-          label,
-          style: TextStyle(
-            color: selected ? activeFg : Colors.black87,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          ),
-        ),
-        onTap: () {
-          Navigator.pop(context);
-          if (!selected) {
-            Navigator.pushReplacementNamed(context, route);
-          }
-        },
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(foregroundColor: navy, shape: shape),
       ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: Colors.white,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+  }
+
+  Widget _item(BuildContext context, IconData icon, String label, {String? route, Widget? page}) {
+    final selected = route != null && ModalRoute.of(context)?.settings.name == route;
+    return ListTile(
+      selected: selected,
+      selectedTileColor: const Color(0xFFDBEAFE),
+      leading: Icon(icon, color: navy),
+      title: Text(label),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () {
+        Navigator.pop(context);
+        if (page != null) {
+          Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => page));
+        } else if (!selected) {
+          Navigator.pushReplacementNamed(context, route!);
+        }
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final currentRoute = ModalRoute.of(context)?.settings.name;
+    final current = ModalRoute.of(context)?.settings.name;
+    final index = _tabs.indexOf(current ?? "");
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(title),
-        backgroundColor: Colors.blueGrey.shade900,
-        foregroundColor: Colors.white,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout),
-            tooltip: "Logout",
-            onPressed: () => Navigator.pushReplacementNamed(context, "/login"),
-          ),
-        ],
-      ),
-      drawer: Drawer(
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            DrawerHeader(
-              decoration: BoxDecoration(color: Colors.blueGrey.shade900),
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Icon(Icons.apartment, color: Colors.white, size: 42),
-                  SizedBox(height: 8),
-                  Text(
-                    "Dzitalinfo Real Estate",
-                    style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  Text(
-                    "Admin / Agent Portal",
-                    style: TextStyle(color: Colors.white70, fontSize: 13),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 6),
-            _menuItem(context, icon: Icons.dashboard, label: "Dashboard", route: "/dashboard", currentRoute: currentRoute),
-                        FutureBuilder<SharedPreferences>(
-              future: SharedPreferences.getInstance(),
-              builder: (_, snap) => (snap.data?.getString("user_role") ?? "").trim().toLowerCase() == "admin"
-                  ? _menuItem(context, icon: Icons.admin_panel_settings, label: "Master Data (Logins)", route: "/master-data", currentRoute: currentRoute)
-                  : const SizedBox.shrink(),
-            ),
-                        FutureBuilder<SharedPreferences>(
-              future: SharedPreferences.getInstance(),
-              builder: (ctx, snap) => snap.data?.getString("user_role") == "admin"
-                  ? ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 26),
-                      leading: const Icon(Icons.point_of_sale, color: Colors.black54),
-                      title: const Text("Sales"),
-                      onTap: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const SalesPage())),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-                        FutureBuilder<SharedPreferences>(
-              future: SharedPreferences.getInstance(),
-              builder: (ctx, snap) => snap.data?.getString("user_role") == "admin"
-                  ? ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 26),
-                      leading: const Icon(Icons.category, color: Colors.black54),
-                      title: const Text("Categories"),
-                      onTap: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const CategoriesPage())),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-            _menuItem(context, icon: Icons.search, label: "Search Properties", route: "/search-properties", currentRoute: currentRoute),
-            _menuItem(context, icon: Icons.home_work, label: "My Properties", route: "/my-properties", currentRoute: currentRoute),
-            _menuItem(context, icon: Icons.people, label: "My Leads", route: "/my-leads", currentRoute: currentRoute),
-            _menuItem(context, icon: Icons.account_balance_wallet, label: "My Earnings", route: "/my-earnings", currentRoute: currentRoute),
-                        FutureBuilder<SharedPreferences>(
-              future: SharedPreferences.getInstance(),
-              builder: (ctx, snap) => snap.data?.getString("user_role") == "admin"
-                  ? ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 26),
-                      leading: const Icon(Icons.receipt_long, color: Colors.black54),
-                      title: const Text("Payments/Receipts"),
-                      onTap: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const PaymentsPage())),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-            _menuItem(context, icon: Icons.person, label: "My Profile", route: "/profile", currentRoute: currentRoute),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.logout, color: Color(0xFFDC2626)),
-              title: const Text("Logout", style: TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.w600)),
-              onTap: () => Navigator.pushReplacementNamed(context, "/login"),
+    return Theme(
+      data: _theme(),
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+          centerTitle: true,
+          backgroundColor: navy,
+          foregroundColor: Colors.white,
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.logout),
+              tooltip: "Logout",
+              onPressed: () => Navigator.pushReplacementNamed(context, "/login"),
             ),
           ],
         ),
-      ),
-      body: body,
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.all(12),
-        color: Colors.blueGrey.shade900,
-        child: const Text(
-          "© 2026 Dzitalinfo Projects • Real Estate App",
-          textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.white70, fontSize: 12),
+        drawer: Drawer(
+          backgroundColor: Colors.white,
+          child: FutureBuilder<SharedPreferences>(
+            future: SharedPreferences.getInstance(),
+            builder: (ctx, snap) {
+              final admin = (snap.data?.getString("user_role") ?? "").trim().toLowerCase() == "admin";
+              return ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  const DrawerHeader(
+                    decoration: BoxDecoration(gradient: LinearGradient(colors: [navy, Color(0xFF0B5C8E)])),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Icon(Icons.apartment, color: Colors.white, size: 42),
+                        SizedBox(height: 8),
+                        Text("URBAN ESTATE", style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+                        Text("Real Estate Management App", style: TextStyle(color: Colors.white70, fontSize: 13)),
+                      ],
+                    ),
+                  ),
+                  _item(context, Icons.dashboard, "Dashboard", route: "/dashboard"),
+                  if (admin) _item(context, Icons.groups, "Master Data (Logins)", route: "/master-data"),
+                  if (admin) _item(context, Icons.point_of_sale, "Sales", page: const SalesPage()),
+                  if (admin) _item(context, Icons.category, "Categories", page: const CategoriesPage()),
+                  _item(context, Icons.search, "Search Properties", route: "/search-properties"),
+                  _item(context, Icons.home_work, "My Properties", route: "/my-properties"),
+                  _item(context, Icons.people, "My Leads", route: "/my-leads"),
+                  _item(context, Icons.account_balance_wallet, "My Earnings", route: "/my-earnings"),
+                  if (admin) _item(context, Icons.receipt_long, "Payments/Receipts", page: const PaymentsPage()),
+                  _item(context, Icons.person, "My Profile", route: "/profile"),
+                ],
+              );
+            },
+          ),
+        ),
+        body: body,
+        bottomNavigationBar: Builder(
+          builder: (ctx) => BottomNavigationBar(
+            type: BottomNavigationBarType.fixed,
+            backgroundColor: Colors.white,
+            selectedItemColor: navy,
+            unselectedItemColor: Colors.blueGrey,
+            currentIndex: index < 0 ? 4 : index,
+            onTap: (i) {
+              if (i == 4) {
+                Scaffold.of(ctx).openDrawer();
+              } else if (i != index) {
+                Navigator.pushReplacementNamed(context, _tabs[i]);
+              }
+            },
+            items: const [
+              BottomNavigationBarItem(icon: Icon(Icons.home), label: "Home"),
+              BottomNavigationBarItem(icon: Icon(Icons.search), label: "Search"),
+              BottomNavigationBarItem(icon: Icon(Icons.home_work), label: "Properties"),
+              BottomNavigationBarItem(icon: Icon(Icons.people), label: "Leads"),
+              BottomNavigationBarItem(icon: Icon(Icons.more_horiz), label: "More"),
+            ],
+          ),
         ),
       ),
     );
