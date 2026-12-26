@@ -138,13 +138,36 @@ class _SearchPropertiesPageState extends State<SearchPropertiesPage> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      if (imageUrl != null)
-                                        Image.network(
-                                          imageUrl,
-                                          height: 150,
-                                          width: double.infinity,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                                                                            if (imageUrl != null)
+                                        GestureDetector(
+                                          onTap: () => showDialog(
+                                            context: context,
+                                            builder: (ctx) => Dialog(
+                                              insetPadding: const EdgeInsets.all(12),
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Align(
+                                                    alignment: Alignment.centerRight,
+                                                    child: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                                                  ),
+                                                  Flexible(
+                                                    child: InteractiveViewer(
+                                                      maxScale: 5,
+                                                      child: Image.network(imageUrl, fit: BoxFit.contain),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                          child: Image.network(
+                                            imageUrl,
+                                            height: 150,
+                                            width: double.infinity,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                                          ),
                                         ),
                                       Padding(
                                         padding: const EdgeInsets.all(14),
