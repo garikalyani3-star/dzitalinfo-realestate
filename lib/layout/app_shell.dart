@@ -286,23 +286,4 @@ class _CompanyDetailsPageState extends State<CompanyDetailsPage> {
   }
 }
 
-class AboutAppPage extends StatelessWidget {
-  const AboutAppPage({super.key});
 
-  @override
-  Widget build(BuildContext context) {
-    return const AppShell(
-      title: "About",
-      body: Padding(
-        padding: EdgeInsets.all(12),
-        child: Card(
-          child: ListTile(
-            leading: Icon(Icons.info_outline, color: navy),
-            title: Text("URBAN ESTATE"),
-            subtitle: Text("Real Estate Management App"),
-          ),
-        ),
-      ),
-    );
-  }
-}
