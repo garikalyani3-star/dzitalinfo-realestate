@@ -1,4 +1,6 @@
+import "dart:convert";
 import "package:flutter/material.dart";
+import "package:http/http.dart" as http;
 import "package:shared_preferences/shared_preferences.dart";
 import "../pages/payments_page.dart";
 import "../pages/sales_page.dart";
@@ -7,6 +9,23 @@ import "../pages/categories_page.dart";
 const Color navy = Color(0xFF062B55);
 const Color teal = Color(0xFF12A8B0);
 const Color pageBg = Color(0xFFF3F7FC);
+const String _companyUrl = "https://kirbilifesciences.com/urban-estates-api/company.php";
+
+final ValueNotifier<Map<String, String>> company = ValueNotifier({});
+bool _companyLoaded = false;
+
+Future<void> loadCompany() async {
+  _companyLoaded = true;
+  try {
+    final res = await http.get(Uri.parse(_companyUrl));
+    final data = jsonDecode(res.body)["data"];
+    if (data is Map) {
+      company.value = data.map((k, v) => MapEntry("$k", "${v ?? ""}"));
+    }
+  } catch (_) {
+    _companyLoaded = false;
+  }
+}
 
 class AppShell extends StatelessWidget {
   final String title;
@@ -77,12 +96,19 @@ class AppShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final current = ModalRoute.of(context)?.settings.name;
     final index = _tabs.indexOf(current ?? "");
+    if (!_companyLoaded) loadCompany();
 
     return Theme(
       data: _theme(),
       child: Scaffold(
         appBar: AppBar(
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+          title: ValueListenableBuilder<Map<String, String>>(
+            valueListenable: company,
+            builder: (_, c, __) => Text(
+              title == "URBAN ESTATE" ? (c["name"] ?? title) : title,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
           centerTitle: true,
           backgroundColor: navy,
           foregroundColor: Colors.white,
@@ -103,17 +129,22 @@ class AppShell extends StatelessWidget {
               return ListView(
                 padding: EdgeInsets.zero,
                 children: [
-                  const DrawerHeader(
-                    decoration: BoxDecoration(gradient: LinearGradient(colors: [navy, Color(0xFF0B5C8E)])),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Icon(Icons.apartment, color: Colors.white, size: 42),
-                        SizedBox(height: 8),
-                        Text("URBAN ESTATE", style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
-                        Text("Real Estate Management App", style: TextStyle(color: Colors.white70, fontSize: 13)),
-                      ],
+                  DrawerHeader(
+                    decoration: const BoxDecoration(gradient: LinearGradient(colors: [navy, Color(0xFF0B5C8E)])),
+                    child: ValueListenableBuilder<Map<String, String>>(
+                      valueListenable: company,
+                      builder: (_, c, __) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          const Icon(Icons.apartment, color: Colors.white, size: 32),
+                          const SizedBox(height: 4),
+                          Text(c["name"] ?? "URBAN ESTATE", maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+                          Text(c["mobile"] ?? "Real Estate Management App", style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                          if (c["address"] != null)
+                            Text(c["address"]!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                        ],
+                      ),
                     ),
                   ),
                   _item(context, Icons.dashboard, "Dashboard", route: "/dashboard"),
@@ -157,22 +188,98 @@ class AppShell extends StatelessWidget {
   }
 }
 
-class CompanyDetailsPage extends StatelessWidget {
+class CompanyDetailsPage extends StatefulWidget {
   const CompanyDetailsPage({super.key});
 
   @override
+  State<CompanyDetailsPage> createState() => _CompanyDetailsPageState();
+}
+
+class _CompanyDetailsPageState extends State<CompanyDetailsPage> {
+  final _name = TextEditingController();
+  final _mobile = TextEditingController();
+  final _address = TextEditingController();
+  final _password = TextEditingController();
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    await loadCompany();
+    if (!mounted) return;
+    _name.text = company.value["name"] ?? "";
+    _mobile.text = company.value["mobile"] ?? "";
+    _address.text = company.value["address"] ?? "";
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _mobile.dispose();
+    _address.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  void _message(String text) {
+    showDialog(context: context, builder: (_) => AlertDialog(content: Text(text)));
+  }
+
+  Future<void> _submit() async {
+    setState(() => _saving = true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final res = await http.post(
+        Uri.parse(_companyUrl),
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode({
+          "name": _name.text.trim(),
+          "mobile": _mobile.text.trim(),
+          "address": _address.text.trim(),
+          "admin_mobile": prefs.getString("user_mobile") ?? "",
+          "password": _password.text.trim(),
+        }),
+      );
+      final data = jsonDecode(res.body);
+      if (data["success"] == true) {
+        await loadCompany();
+        _password.clear();
+        if (mounted) _message("Company details saved");
+      } else {
+        if (mounted) _message("${data["message"] ?? "Save failed"}");
+      }
+    } catch (e) {
+      if (mounted) _message("Failed: $e");
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return const AppShell(
+    return AppShell(
       title: "Company Details",
-      body: Padding(
-        padding: EdgeInsets.all(12),
-        child: Card(
-          child: ListTile(
-            leading: Icon(Icons.business, color: navy),
-            title: Text("URBAN ESTATE"),
-            subtitle: Text("Website: urbanestatesvskp.com"),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          TextField(controller: _name, decoration: const InputDecoration(labelText: "Company Name", border: OutlineInputBorder())),
+          const SizedBox(height: 12),
+          TextField(controller: _mobile, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: "Mobile Number", border: OutlineInputBorder())),
+          const SizedBox(height: 12),
+          TextField(controller: _address, maxLines: 3, decoration: const InputDecoration(labelText: "Address", border: OutlineInputBorder())),
+          const SizedBox(height: 12),
+          TextField(controller: _password, obscureText: true, decoration: const InputDecoration(labelText: "Admin Password", border: OutlineInputBorder())),
+          const SizedBox(height: 20),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: navy, foregroundColor: Colors.white),
+            onPressed: _saving ? null : _submit,
+            child: Text(_saving ? "Saving..." : "Submit"),
           ),
-        ),
+        ],
       ),
     );
   }
