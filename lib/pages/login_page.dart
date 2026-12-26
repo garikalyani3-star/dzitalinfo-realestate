@@ -42,7 +42,7 @@ class _LoginPageState extends State<LoginPage> {
           context: context,
           builder: (ctx) => AlertDialog(
             content: Text(pending
-                ? 'Admin approval vache varaku wait cheyandi.'
+                ? 'Your registration is pending. Please wait for admin approval.'
                 : 'You are not registered. Please register.'),
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
