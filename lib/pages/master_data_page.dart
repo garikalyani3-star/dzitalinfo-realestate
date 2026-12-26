@@ -5,6 +5,15 @@ import "../config/app_config.dart";
 import "../layout/app_shell.dart";
 import "../services/api_service.dart";
 
+const Color _navy = Color(0xFF062B55);
+
+const Map<String, Color> _roleColors = {
+  "admin": Color(0xFF1D4ED8),
+  "executive": Color(0xFF15803D),
+  "staff": Color(0xFF7C3AED),
+  "user": Color(0xFFB45309),
+};
+
 class MasterDataPage extends StatefulWidget {
   const MasterDataPage({super.key});
 
@@ -86,7 +95,7 @@ class _MasterDataPageState extends State<MasterDataPage> {
                 DropdownButton<String>(
                   value: role,
                   isExpanded: true,
-                  items: ["user", "staff", "executive", "admin"].map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
+                  items: _roleColors.keys.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
                   onChanged: (v) => setDialog(() => role = v ?? "user"),
                 ),
               ],
@@ -114,48 +123,103 @@ class _MasterDataPageState extends State<MasterDataPage> {
     }, "Login added");
   }
 
+  Widget _userCard(Map<String, dynamic> u) {
+    final name = "${u["username"] ?? ""}";
+    final role = "${u["role"] ?? "user"}".trim().toLowerCase();
+    final color = _roleColors[role] ?? _navy;
+    final pending = u["approval_status"] == "pending";
+
+    return Card(
+      color: Colors.white,
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: _navy,
+          foregroundColor: Colors.white,
+          child: Text(name.isEmpty ? "?" : name[0].toUpperCase()),
+        ),
+        title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800, color: _navy)),
+        subtitle: Text("${u["mobile"] ?? "-"}"),
+        trailing: pending
+            ? FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: _navy),
+                onPressed: () => _send("PUT", {"id": u["id"], "approval_status": "approved"}, "Approved"),
+                child: const Text("Approve"),
+              )
+            : Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
+                child: Text(
+                  role.isEmpty ? "User" : "${role[0].toUpperCase()}${role.substring(1)}",
+                  style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+              ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final roles = ["all", "pending", "admin", "executive", "staff", "user"];
+    final filters = ["all", "pending", ..._roleColors.keys];
     final q = _search.trim().toLowerCase();
     final filtered = _users.where((u) {
-      final r = (u["role"] ?? "user").toString().trim().toLowerCase();
-      final roleOk = _roleFilter == "all" ||
-          (_roleFilter == "pending" ? u["approval_status"] == "pending" : r == _roleFilter);
-      if (!roleOk) return false;
-      return "${u["username"]} ${u["mobile"]}".toLowerCase().contains(q);
+      final r = "${u["role"] ?? "user"}".trim().toLowerCase();
+      final roleOk = _roleFilter == "all" || (_roleFilter == "pending" ? u["approval_status"] == "pending" : r == _roleFilter);
+      return roleOk && "${u["username"]} ${u["mobile"]}".toLowerCase().contains(q);
     }).toList();
 
     return AppShell(
-      title: "Master Data (Logins)",
+      title: "Manage Logins",
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: TextField(
-              onChanged: (v) => setState(() => _search = v),
-              decoration: const InputDecoration(hintText: "Search by name or mobile", prefixIcon: Icon(Icons.search), border: OutlineInputBorder(), isDense: true),
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    onChanged: (v) => setState(() => _search = v),
+                    decoration: InputDecoration(
+                      hintText: "Search name or mobile",
+                      prefixIcon: const Icon(Icons.search),
+                      isDense: true,
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  style: IconButton.styleFrom(backgroundColor: _navy, foregroundColor: Colors.white),
+                  tooltip: "Add login",
+                  onPressed: _addLogin,
+                  icon: const Icon(Icons.person_add),
+                ),
+              ],
             ),
           ),
           SizedBox(
             height: 44,
             child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
               scrollDirection: Axis.horizontal,
               children: [
-                for (final r in roles)
+                for (final r in filters)
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
                       label: Text(r[0].toUpperCase() + r.substring(1)),
                       selected: _roleFilter == r,
+                      selectedColor: _navy,
+                      showCheckmark: false,
+                      labelStyle: TextStyle(color: _roleFilter == r ? Colors.white : _navy),
                       onSelected: (_) => setState(() => _roleFilter = r),
                     ),
                   ),
               ],
             ),
           ),
-          TextButton.icon(onPressed: _addLogin, icon: const Icon(Icons.person_add), label: const Text("Add login")),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
@@ -164,26 +228,9 @@ class _MasterDataPageState extends State<MasterDataPage> {
                     : RefreshIndicator(
                         onRefresh: _loadUsers,
                         child: ListView.builder(
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(12),
                           itemCount: filtered.length,
-                          itemBuilder: (_, i) {
-                            final u = filtered[i];
-                            final pending = u["approval_status"] == "pending";
-                            return Card(
-                              child: ListTile(
-                                leading: const CircleAvatar(child: Icon(Icons.person)),
-                                title: Text("${u["username"]}"),
-                                subtitle: Text("Mobile: ${u["mobile"] ?? "-"}\nRole: ${u["role"]}"),
-                                isThreeLine: true,
-                                trailing: pending
-                                    ? ElevatedButton(
-                                        onPressed: () => _send("PUT", {"id": u["id"], "approval_status": "approved"}, "Approved"),
-                                        child: const Text("Approve"),
-                                      )
-                                    : null,
-                              ),
-                            );
-                          },
+                          itemBuilder: (_, i) => _userCard(filtered[i]),
                         ),
                       ),
           ),
