@@ -5,6 +5,7 @@ import "package:shared_preferences/shared_preferences.dart";
 import "../pages/payments_page.dart";
 import "../pages/sales_page.dart";
 import "../pages/categories_page.dart";
+import "../pages/about_page.dart";
 
 const Color navy = Color(0xFF062B55);
 const Color teal = Color(0xFF12A8B0);
